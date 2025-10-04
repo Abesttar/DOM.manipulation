@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>MyToDoList</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    font-family: "Poppins", sans-serif;
+    min-height:100vh;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    background:radial-gradient(circle at 50% 40%, #090b11 0%, #020305 100%);
+    color:#fff;
+    position:relative;
+    overflow:hidden;
+  }
+
+  /* background layers */
+  .moving-fog{position:absolute;width:200%;height:200%;background:
+    radial-gradient(circle at 30% 20%, rgba(0,255,180,0.12), transparent 60%),
+    radial-gradient(circle at 70% 80%, rgba(255,0,180,0.12), transparent 60%);
+    filter:blur(150px);animation:fogMove 20s ease-in-out infinite alternate;z-index:-3}
+  @keyframes fogMove{0%{transform:translate(0,0) scale(1)}100%{transform:translate(-6%,6%) scale(1.1)}}
+
+  .silhouette{
+    position:absolute;bottom:0;left:0;width:120%;height:50%;
+    background:repeating-linear-gradient(to right, rgba(10,10,15,0.8) 0px, rgba(15,15,25,0.8) 80px, rgba(10,10,15,0.9) 160px);
+    transform:scaleY(1.2);animation:moveCity 60s linear infinite;filter:blur(8px);z-index:-2;
+  }
+  @keyframes moveCity{from{transform:translateX(0) scaleY(1.2)}to{transform:translateX(-200px) scaleY(1.2)}}
+
+  .character{
+    position:absolute;bottom:0;right:10%;width:130px;height:230px;
+    background:radial-gradient(circle at 40% 40%, rgba(0,0,0,0.85) 20%, transparent 70%);
+    clip-path:polygon(40% 0,60% 0,65% 20%,70% 50%,68% 100%,32% 100%,30% 50%,35% 20%);
+    animation:shadowPulse 10s ease-in-out infinite;filter:drop-shadow(0 0 25px rgba(0,255,255,0.25));z-index:-1;
+  }
+  @keyframes shadowPulse{0%,100%{transform:scale(1) translateY(0);opacity:.7}50%{transform:scale(1.04) translateY(-3px);opacity:1}}
+
+  /* card */
+  .card{
+    width:520px; max-width:94%;
+    background:rgba(15,15,20,0.78);
+    border-radius:18px; padding:28px; border:1px solid rgba(255,255,255,0.04);
+    box-shadow:0 10px 50px rgba(0,0,0,0.6);backdrop-filter:blur(8px);
+  }
+  h1{
+    font-size:26px;text-align:center;margin-bottom:18px;
+    background:linear-gradient(120deg,#00fff2,#0077ff);-webkit-background-clip:text;-webkit-text-fill-color:transparent;
+    letter-spacing:1px;text-shadow:0 0 18px rgba(0,255,255,0.18);
+  }
+
+  .inputs{display:flex;flex-direction:column;gap:10px}
+  input, select, textarea, button{font-family:inherit}
+  input, select, textarea{
+    padding:10px 12px;border-radius:10px;border:none;background:rgba(255,255,255,0.06);
+    color:#fff;transition:box-shadow .18s ease, transform .12s ease;
+  }
+  input:focus,select:focus,textarea:focus{box-shadow:0 0 18px rgba(0,255,255,0.18);transform:translateY(-2px);outline:none}
+
+  textarea{height:64px;resize:none}
+
+  #addBtn{
+    align-self:flex-end;padding:10px 20px;border-radius:10px;border:none;background:linear-gradient(90deg,#00ffc8,#0077ff);
+    color:#061118;font-weight:700;cursor:pointer;transition:transform .12s ease, box-shadow .12s ease;
+  }
+  #addBtn:hover{transform:translateY(-3px);box-shadow:0 10px 30px rgba(0,120,255,0.15)}
+
+  /* list */
+  .list-wrap{margin-top:18px;max-height:360px;overflow:auto;padding-right:6px}
+  ul#taskList{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+
+  .task-item{
+    background:rgba(255,255,255,0.04);padding:12px;border-radius:10px;display:flex;justify-content:space-between;align-items:center;gap:12px;
+    box-shadow:0 6px 20px rgba(0,0,0,0.45);position:relative;color:#eafcff;
+    opacity:0; transform:translateY(12px) scale(.98); transition:transform .28s cubic-bezier(.2,.9,.2,1), opacity .28s ease;
+  }
+  .task-item.enter{opacity:1; transform:translateY(0) scale(1)}
+  .task-item.removed{opacity:0;transform:scale(.92) translateY(8px);filter:blur(6px);transition:all .35s ease}
+
+  .task-info{display:flex;flex-direction:column;z-index:1}
+  .task-text{font-weight:700;color:#eafcff}
+  .meta{font-size:12px;color:#bfcdd4}
+  .deadline{color:#ff9a9a}
+
+  .controls{display:flex;gap:8px;align-items:center;z-index:1}
+  button.completeBtn, button.deleteBtn{
+    padding:6px 10px;border-radius:8px;border:none;cursor:pointer;font-weight:700;
+  }
+  .completeBtn{background:linear-gradient(90deg,#00ffb0,#00b37a);color:#051614}
+  .deleteBtn{background:linear-gradient(90deg,#ff6b6b,#ff3b3b);color:#fff}
+
+  /* energy wave (complete) */
+  .energy-wave{position:absolute;top:50%;left:50%;width:12px;height:12px;border-radius:50%;background:radial-gradient(circle,rgba(0,255,255,0.85),transparent 60%);transform:translate(-50%,-50%) scale(0);pointer-events:none;animation:wave .82s ease-out forwards}
+  @keyframes wave{0%{transform:translate(-50%,-50%) scale(0);opacity:1}100%{transform:translate(-50%,-50%) scale(22);opacity:0}}
+
+  /* completion popup */
+  .complete-msg{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);background:linear-gradient(120deg,#00ffc8,#0099ff);color:#071019;padding:16px 28px;border-radius:12px;font-weight:800;box-shadow:0 10px 40px rgba(0,200,255,0.18);animation:pop .001s;opacity:1}
+  @keyframes pop{from{opacity:0}to{opacity:1}}
+
+  /* small scrollbar style */
+  .list-wrap::-webkit-scrollbar{height:8px;width:6px}
+  .list-wrap::-webkit-scrollbar-thumb{background:rgba(255,255,255,0.06);border-radius:6px}
+  .list-wrap::-webkit-scrollbar-track{background:transparent}
+</style>
+</head>
+<body>
+  <div class="moving-fog" aria-hidden="true"></div>
+  <div class="silhouette" aria-hidden="true"></div>
+  <div class="character" aria-hidden="true"></div>
+
+  <div class="card" role="application" aria-label="To-do">
+    <h1>MyToDoList</h1>
+
+    <div class="inputs" aria-hidden="false">
+      <input id="taskInput" type="text" placeholder="Enter your task..." aria-label="Task">
+      <select id="categoryInput" aria-label="Category">
+        <option value="">Select Category</option>
+        <option>Work</option>
+        <option>Study</option>
+        <option>Personal</option>
+        <option>Urgent</option>
+      </select>
+      <div style="display:flex;gap:10px">
+        <input id="deadlineDate" type="date" aria-label="Deadline date" style="flex:1">
+        <input id="deadlineTime" type="time" aria-label="Deadline time" style="width:120px">
+      </div>
+      <select id="priorityInput" aria-label="Priority">
+        <option value="">Priority</option>
+        <option>Low</option>
+        <option>Medium</option>
+        <option>High</option>
+      </select>
+      <textarea id="descInput" placeholder="Add description or notes..." aria-label="Description"></textarea>
+
+      <div style="display:flex;align-items:center;justify-content:flex-end">
+        <button id="addBtn" type="button">Add Task</button>
+      </div>
+    </div>
+
+    <div class="list-wrap" aria-live="polite">
+      <ul id="taskList" role="list"></ul>
+    </div>
+  </div>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const inputs = {
+    task: document.getElementById('taskInput'),
+    category: document.getElementById('categoryInput'),
+    date: document.getElementById('deadlineDate'),
+    time: document.getElementById('deadlineTime'),
+    priority: document.getElementById('priorityInput'),
+    desc: document.getElementById('descInput')
+  };
+  const addBtn = document.getElementById('addBtn');
+  const taskList = document.getElementById('taskList');
+
+  function showCompleteMessage(text = '⚡ Mission Complete — Well Done!') {
+    const msg = document.createElement('div');
+    msg.className = 'complete-msg';
+    msg.textContent = text;
+    document.body.appendChild(msg);
+    setTimeout(() => msg.remove(), 1800);
+  }
+
+  function createTaskElement({text, category, date, time, priority, desc}) {
+    const li = document.createElement('li');
+    li.className = 'task-item';
+
+    const info = document.createElement('div');
+    info.className = 'task-info';
+
+    const title = document.createElement('div');
+    title.className = 'task-text';
+    title.textContent = text;
+
+    const meta = document.createElement('div');
+    meta.className = 'meta';
+    meta.textContent = `${category || 'Uncategorized'} • ${priority || 'Normal'} priority`;
+
+    const deadline = document.createElement('div');
+    deadline.className = 'meta deadline';
+    const timeStr = time ? ' at ' + time : '';
+    deadline.textContent = date ? `Due: ${date}${timeStr}` : 'No due date';
+
+    const descEl = document.createElement('div');
+    descEl.className = 'meta';
+    descEl.textContent = desc ? `"${desc}"` : '';
+
+    info.append(title, meta, deadline, descEl);
+
+    const controls = document.createElement('div');
+    controls.className = 'controls';
+
+    const completeBtn = document.createElement('button');
+    completeBtn.className = 'completeBtn';
+    completeBtn.type = 'button';
+    completeBtn.textContent = 'Complete';
+
+    const delBtn = document.createElement('button');
+    delBtn.className = 'deleteBtn';
+    delBtn.type = 'button';
+    delBtn.textContent = 'Delete';
+
+    controls.append(completeBtn, delBtn);
+
+    li.append(info, controls);
+
+    // add enter animation on next frame to ensure transition applies
+    requestAnimationFrame(() => li.classList.add('enter'));
+
+    // complete behavior
+    completeBtn.addEventListener('click', () => {
+      li.classList.toggle('completed');
+      if (li.classList.contains('completed')) {
+        const wave = document.createElement('div');
+        wave.className = 'energy-wave';
+        li.appendChild(wave);
+        showCompleteMessage();
+        setTimeout(() => wave.remove(), 900);
+      }
+    });
+
+    // delete with dissolve animation
+    delBtn.addEventListener('click', () => {
+      li.classList.add('removed');
+      setTimeout(() => li.remove(), 420);
+    });
+
+    return li;
+  }
+
+  function addTask() {
+    try {
+      const text = inputs.task.value.trim();
+      if (!text) { alert('Please enter your task'); inputs.task.focus(); return; }
+
+      const data = {
+        text,
+        category: inputs.category.value,
+        date: inputs.date.value,
+        time: inputs.time.value,
+        priority: inputs.priority.value,
+        desc: inputs.desc.value
+      };
+
+      const el = createTaskElement(data);
+      // Prepend (most recent on top)
+      taskList.prepend(el);
+
+      // clear inputs
+      Object.values(inputs).forEach(i => i.value = '');
+
+      // keep focus back to task input
+      inputs.task.focus();
+    } catch (err) {
+      console.error('Add task failed', err);
+      alert('Something went wrong while adding the task. Check console for details.');
+    }
+  }
+
+  addBtn.addEventListener('click', addTask);
+
+  // Enter key on task input adds task. Use keydown to reliably catch Enter.
+  inputs.task.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); addTask(); }
+  });
+
+  // Allow Enter on description to add only when Ctrl/Meta pressed; else allow newline
+  inputs.desc.addEventListener('keydown', (e) => {
+    if ((e.key === 'Enter') && (e.ctrlKey || e.metaKey)) { e.preventDefault(); addTask(); }
+  });
+
+  // Optional: keyboard shortcut Ctrl+Enter to add from any field
+  document.addEventListener('keydown', (e) => {
+    if ((e.key === 'Enter') && (e.ctrlKey || e.metaKey)) {
+      e.preventDefault();
+      addTask();
+    }
+  });
+});
+</script>
+</body>
+</html>
